@@ -45,7 +45,7 @@ int main(int argc, char *argv[])
     const char *in = "chain_original.txt", *out = "chain_forged.txt";
     const char *env;
     int difficulty = 4, extra = 1;
-    double real_hashes = 6e22;          /* rough hashes per real Bitcoin block; see note in the post */
+    double real_hashes = 4.3e23;          /* rough hashes per real Bitcoin block; see note in the post */
     chain_t c;
     size_t orig_len, target, i, redone;
     uint64_t tries = 0, expected;

@@ -1,0 +1,165 @@
+---
+title: "I Tried to Change the Past on My Own Blockchain"
+author: "Julien"
+date: "2026-12-01"
+format:
+  html:
+    toc: true
+    code-copy: true
+    embed-resources: true
+---
+
+## The short version
+
+I built a tiny blockchain for my class. Then I tried to cheat it by changing an old payment.
+
+It worked. But it only worked because my blockchain is tiny. On the real Bitcoin network, the same trick would take about **76 billion years** on my laptop.
+
+I also found that there are much easier ways to cheat my blockchain. I explain those below.
+
+## What is a blockchain?
+
+Think of a chain of notebook pages.
+
+- Each **page** (a "block") holds one payment, like `alice->bob: 5`.
+- Each page also has a **fingerprint** (a "hash"). If you change even one letter on the page, the fingerprint changes completely.
+- Each page also writes down the fingerprint of the page **before** it. That is what links the pages into a chain.
+
+To add a page, you also have to do some work. The page's fingerprint must start with a few zeros, like `0000...`. There is no shortcut for this. You change a number on the page (the "nonce") and check the fingerprint again, over and over, until you get lucky. This is called **proof of work**.
+
+My chain needs four zeros. That takes about 65,536 guesses on average. Real Bitcoin needs way more.
+
+## Why you can't just change an old page
+
+Say you change the payment on page 2.
+
+1. Page 2's fingerprint changes. Now it doesn't start with zeros. You have to guess again until it does.
+2. Page 3 still has the *old* fingerprint of page 2 written on it. They don't match anymore, so page 3 is broken. You have to redo page 3.
+3. Then page 4 breaks too. And so on.
+
+So changing one old page means redoing **every page after it**. That is what protects the chain.
+
+One more rule: if there are two valid chains, everyone picks the **longer** one. So a cheater also has to make their fake chain longer than the real one.
+
+## My chain
+
+My real chain has 5 pages:
+
+```text
+#0  genesis
+#1  alice->bob: 5
+#2  bob->carol: 2
+#3  carol->dave: 1
+#4  dave->alice: 3
+```
+
+I tried the lazy way first. I opened the file and changed `bob->carol` to `bob->mallory`. My checker caught it right away:
+
+```text
+INVALID: first bad block is #2
+```
+
+So I had to do the work.
+
+## The attack
+
+My script does three things:
+
+1. Change page 2 to `bob->mallory: 2`.
+2. Redo the work for page 2 and every page after it.
+3. Add one extra page at the end, so the fake chain is longer.
+
+```c
+/* redo the changed page and every page after it */
+for (i = target; i < orig_len; i++) {
+    if (i > 0)
+        memcpy(c.blocks[i].prev_hash, c.blocks[i - 1].hash, 65);
+    tries += block_mine(&c.blocks[i], difficulty);
+}
+/* add extra pages so the fake chain is longer */
+for (i = 0; i < extra; i++)
+    tries += chain_add(&c, "attacker: extra block", difficulty);
+```
+
+It worked:
+
+| | Real chain | Fake chain |
+|---|---|---|
+| Pages | 5 | 6 |
+| Page 2 says | `bob->carol: 2` | `bob->mallory: 2` |
+| Passes my checker | yes | yes |
+
+Both chains pass, but the fake one is longer. So the network would pick the fake one.
+
+## How much work was it?
+
+Finding a fingerprint with zeros is luck, so one try doesn't tell you much. I ran the attack 20 times on 20 fresh chains. Here is how many guesses it took:
+
+| | Guesses |
+|---|---|
+| Average | 213,926 |
+| Luckiest run | 42,373 |
+| Unluckiest run | 461,808 |
+| What math predicts | 262,144 |
+
+My average is close to what the math predicts. The luckiest run was about 11 times faster than the unluckiest. That is normal for guessing games.
+
+Each attack took less than a second on my laptop.
+
+## What about real Bitcoin?
+
+In February 2026, the Bitcoin network was making about 1,000,000,000,000,000,000,000 guesses every second. One block took about 4.3e23 guesses on average [1]. (That is a 43 with 22 zeros after it.)
+
+To redo 4 blocks like I did:
+
+- That is about 1.7e24 guesses.
+- My laptop makes about 712,000 guesses a second.
+- So it would take about **76 billion years**. The universe is only about 14 billion years old.
+
+And the real network doesn't wait for you. While you work, everyone else keeps adding blocks to the real chain. Bitcoin's creator showed that a cheater with less than half of the network's power almost never catches up [2].
+
+## Is cheating worth it?
+
+**Cost:** On my tiny chain, almost nothing. On real Bitcoin, a gigantic amount of computers and electricity.
+
+**Reward:** You could take back a payment you already made (this is called a "double spend").
+
+**Would someone do it?** On my chain, sure, but there is nothing to steal. On a big chain, controlling half the network costs far more than one payment is worth. Rewriting history is the *hardest* way to steal, not the easiest.
+
+## Easier ways to cheat my chain
+
+1. **No signatures.** My payments are just text. Anyone who can add a page can write `bob->mallory: 100`, and nothing checks that Bob said yes. Real chains use signatures to prove who made each payment.
+2. **The secret key is in a plain text file.** My RSA key tool saves the private key in a file named `unsafe.bad`. Anyone who can open that file has the key. In class we talked about Snowden. The lesson was that attackers usually go after people and computers, not the math.
+3. **The keys are weak.** My keys are tiny compared to the 2048 bits people normally use. They are also made using the clock, so they are easier to predict.
+4. **It's just one file on one computer.** Anyone who can edit the file controls the history. There is no network to say "wait, that's not right."
+
+## What is the weakest thing we used in class?
+
+Weakest first:
+
+1. **My toy RSA keys.** Tiny, predictable, and saved in plain text.
+2. **Payments with no signatures.** No signature means no proof of who sent the money.
+3. **The chain living in one file.** Proof of work only helps when lots of different people are watching.
+4. **SHA-256 and proof of work.** The ideas are solid. My weak spots are the settings (only four zeros) and that I wrote the code by hand, which is easy to get wrong. I checked my code against the built-in `shasum` tool on 14 different input sizes, and it matched every time.
+
+## Try it yourself
+
+```sh
+cd BTCinC/chain
+./build.sh
+./btc init
+./btc add "alice->bob: 5"
+./btc add "bob->carol: 2"
+./btc add "carol->dave: 1"
+./btc add "dave->alice: 3"
+cp chain.txt chain_original.txt
+./attack 2 "bob->mallory: 2"
+BTC_CHAIN=chain_forged.txt ./btc verify
+./experiment.sh 20        # runs 20 trials, results in trials/results.csv
+```
+
+## Acknowledgments and references
+
+[1] John D. Cook, "Bitcoin mining difficulty," 22 Feb 2026. <https://www.johndcook.com/blog/2026/02/22/bitcoin-mining-difficulty/>
+
+[2] S. Nakamoto, "Bitcoin: A Peer-to-Peer Electronic Cash System," 2008.
