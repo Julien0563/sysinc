@@ -1,2 +1,4 @@
 btc
+attack
 *.o
+trials/chain*.txt
