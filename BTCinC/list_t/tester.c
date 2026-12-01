@@ -78,7 +78,7 @@ int main()
     printf("Count of 1 in [1,1,3,1,3] should be:\n");
     printf("3\n");
     printf("Is found to be:\n");
-    printf("%lu\n",list_count(l, (void *)1));
+    printf("%llu\n",(unsigned long long)list_count(l, (void *)1));
 
     printf("\n8. Reverse (10 pts)\n");
     printf("Reversing [1,1,3,1,3] should be:\n");

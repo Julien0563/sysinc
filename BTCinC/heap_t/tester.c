@@ -19,7 +19,7 @@ void print_uint8_ts(void *a) {
 }
 
 int main() {
-    uint8_t vals[HEAP_SIZE] = {128, 64, 192, 96, 160, 224}, i, j, *ptr;
+    uint8_t vals[HEAP_SIZE] = {128, 64, 192, 96, 160, 224}, i, *ptr;
     heap_t h = heap(sizeof(uint8_t), gt_uint8_t);
     
     printf("Printing array:\n");
